@@ -36,6 +36,12 @@ input {
     background-color: #000;
     background-size: cover;
     background-position: center;
+    cursor: pointer;
+}
+
+.card__vid-placeholder:focus-visible {
+    outline: 3px solid #ffa516;
+    outline-offset: -3px;
 }
 
 .card__vid-placeholder::after {

@@ -12,10 +12,8 @@
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css">
     <link rel="stylesheet" href="/static/css/main.css">
-    <link rel="stylesheet" href="/static/css/recipesCheatCodeModal.css">
 
     <script src="/static/js/main.js" defer></script>
-    <script src="/static/js/index.js" defer></script>
     <script src="/static/js/snow.js" defer></script>
 
     <script type="application/ld+json">
@@ -64,37 +62,12 @@
         <div class="loader"></div>
     </div>
 
-    <!-- Cheat Code Modal -->
-    <div id="cheatCodeModal" class="modal" style="display: none;">
-        <div class="modal-content">
-            <h2>Введіть чит-код</h2>
-            <input type="text" id="cheatCodeInput" placeholder="Ваш чит-код">
-            <button id="submitCheatCode">Підтвердити</button>
-            <button id="cancelCheatCode">Скасувати</button>
-            <p id="modalMessage" class="modal-message"></p>
-        </div>
-    </div>
-
-    <!-- Active Cheat Codes Modal -->
-    <div id="activeCheatCodesModal" class="modal" style="display: none;">
-        <div class="modal-content">
-            <h2>Активні чит-коди</h2>
-            <div id="activeCheatCodesList" class="active-codes-list">
-                <!-- Active cheat codes will be rendered here -->
-            </div>
-            <br>
-            <button id="addCheatCodeBtn">Додати чит-код</button>
-            <button id="closeActiveCheatCodesModal">Закрити</button>
-        </div>
-    </div>
-
-    <h1>Головна</h1>
-    <h1>QR-код</h1>
-    <img src="/static/img/qr.svg" alt="QR-код на цей сайт." width="256" height="256">
-    <iframe id="recipesIframe" src="/recipes?mainPageView=true"
-        sandbox="allow-same-origin allow-scripts allow-popups" scrolling="no"></iframe>
-    <iframe src="/contacts?mainPageView=true" sandbox="allow-same-origin allow-scripts allow-popups"
-        scrolling="no"></iframe>
+    <main class="main-page-content">
+        <h1>Головна</h1>
+        <p>Це головна сторінка CraftLLC.</p>
+        <h2>QR-код</h2>
+        <img src="/static/img/qr.svg" alt="QR-код на цей сайт." width="256" height="256">
+    </main>
 
     <footer id="footerID">
         <div class="social">
@@ -105,9 +78,7 @@
             <a href="https://instagram.com/CraftLLC" target="_blank"><i class="fab fa-instagram"></i></a>
         </div>
 
-        <p class="copyright">© Андрій Рудик 2024-2026</p>
+        <p class="copyright">© CraftLLC 2024-<span data-current-year>2026</span></p>
     </footer>
-
-    <script src="/static/js/main.js"></script>
 </body>
 </html>

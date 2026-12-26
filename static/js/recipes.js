@@ -124,21 +124,42 @@ const levenshtein = (a, b) => {
     return matrix[b.length][a.length];
 };
 
-// Функція для завантаження відео для конкретної картки
-function loadVideoForCard(card) {
+// Shows the YouTube thumbnail and loads the embed only after activation.
+function setupVideoForCard(card) {
     const placeholder = card.querySelector('.card__vid-placeholder');
-    if (placeholder) {
-        const videoId = placeholder.dataset.videoid;
-        if (videoId) {
-            const iframe = document.createElement('iframe');
-            iframe.setAttribute('allowfullscreen', '');
-            iframe.setAttribute('frameborder', '0');
-            iframe.setAttribute('src', `https://youtube.com/embed/${videoId}?rel=0`);
-            iframe.classList.add('card__vid');
-            // Замінюємо плейсхолдер на iframe
-            placeholder.parentNode.replaceChild(iframe, placeholder);
+    if (!placeholder || placeholder.dataset.initialized === 'true') return;
+
+    const videoId = placeholder.dataset.videoid;
+    if (!/^[\w-]{11}$/.test(videoId || '')) return;
+
+    placeholder.dataset.initialized = 'true';
+    placeholder.style.backgroundImage = `url("https://i.ytimg.com/vi/${videoId}/hqdefault.jpg")`;
+    placeholder.setAttribute('role', 'button');
+    placeholder.setAttribute('tabindex', '0');
+    placeholder.setAttribute('aria-label', 'Відтворити відео рецепта');
+
+    const loadEmbed = () => {
+        if (!placeholder.isConnected) return;
+        const iframe = document.createElement('iframe');
+        iframe.setAttribute('allowfullscreen', '');
+        iframe.setAttribute('frameborder', '0');
+        iframe.setAttribute(
+            'allow',
+            'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
+        );
+        iframe.setAttribute('title', 'Відео рецепта');
+        iframe.setAttribute('src', `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`);
+        iframe.classList.add('card__vid');
+        placeholder.parentNode.replaceChild(iframe, placeholder);
+    };
+
+    placeholder.addEventListener('click', loadEmbed, { once: true });
+    placeholder.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            loadEmbed();
         }
-    }
+    });
 }
 
 
@@ -156,8 +177,7 @@ function displayPage(page) {
 
     pageCards.forEach((card) => {
         card.style.display = 'block';
-        // Завантажуємо відео для кожної картки, що відображається
-        loadVideoForCard(card);
+        setupVideoForCard(card);
     });
 
     updatePaginationControls();

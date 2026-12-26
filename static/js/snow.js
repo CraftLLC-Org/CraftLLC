@@ -1,90 +1,82 @@
-document.addEventListener('DOMContentLoaded', function() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const noSnow = urlParams.get('noSnow') === 'true';
-    const snow = urlParams.get('snow') === 'true';
+(function () {
+    'use strict';
 
-    if (noSnow) {
-        return; // Don't create snow if noSnow=true is in the URL
+    if (window.__craftSnowInitialized) return;
+
+    function shouldEnableSnow() {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('noSnow') === 'true') return false;
+        if (urlParams.get('snow') === 'true') return true;
+        const month = new Date().getMonth();
+        return month === 11 || month === 0 || month === 1;
     }
 
-    const today = new Date();
-    const month = today.getMonth();
-
-    // Check if it's winter or if 'snow' parameter is true
-    if (snow || month === 11 || month === 0 || month === 1) {
-        createSnowfall();
+    function prefersReducedMotion() {
+        return Boolean(
+            window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
     }
-});
 
-function createSnowfall() {
-    const snowfallContainer = document.createElement('div');
-    snowfallContainer.id = 'snowfall-container';
-    snowfallContainer.style.position = 'fixed';
-    snowfallContainer.style.top = '0';
-    snowfallContainer.style.left = '0';
-    snowfallContainer.style.width = '100%';
-    snowfallContainer.style.height = '100%';
-    snowfallContainer.style.pointerEvents = 'none';
-    snowfallContainer.style.zIndex = '9999';
-    document.body.appendChild(snowfallContainer);
+    async function initSnow() {
+        if (window.__craftSnowInitialized || !shouldEnableSnow()) return;
+        if (!document.body) return;
+        if (prefersReducedMotion()) return;
+        if (typeof OffscreenCanvas === 'undefined') return;
 
-    for (let i = 0; i < 150; i++) {
-        createSnowflake(snowfallContainer);
+        const footer = document.querySelector('footer, #footerID');
+        if (!footer) return;
+
+        const footerStyle = window.getComputedStyle(footer);
+        if (footerStyle.display === 'none' || footerStyle.visibility === 'hidden') return;
+        if (footer.getBoundingClientRect().width < 120) return;
+
+        window.__craftSnowInitialized = true;
+
+        // The footer is the snow ledge, like Claude's prompt box. It must sit
+        // between the back canvas (z-index 1) and the front canvas (z-index 3).
+        footer.setAttribute('data-snow-card', '');
+        if (footerStyle.position === 'static') footer.style.position = 'relative';
+        footer.style.zIndex = '2';
+
+        const backCanvas = document.createElement('canvas');
+        backCanvas.setAttribute('aria-hidden', 'true');
+        backCanvas.style.cssText =
+            'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;cursor:grab;z-index:1;';
+
+        const frontCanvas = document.createElement('canvas');
+        frontCanvas.setAttribute('aria-hidden', 'true');
+        frontCanvas.hidden = true;
+        frontCanvas.style.cssText =
+            'position:fixed;left:0;top:0;pointer-events:none;z-index:3;';
+
+        document.body.appendChild(backCanvas);
+        document.body.appendChild(frontCanvas);
+
+        try {
+            // Claude's snow engine (reverse-engineered from claude.ai).
+            const { mountSnowScene } = await import('/static/js/snow/index.js');
+
+            window.__craftSnowScene = mountSnowScene({
+                mainEl: document.body,
+                backCanvas,
+                frontCanvas,
+                getTheme: () => 'dark',
+                initialCardSnow: 0,
+                initialGroundSnow: 0
+            });
+        } catch (error) {
+            backCanvas.remove();
+            frontCanvas.remove();
+            footer.removeAttribute('data-snow-card');
+            window.__craftSnowInitialized = false;
+            console.error('Snow failed to start:', error);
+        }
     }
-}
 
-function createSnowflake(container) {
-    const fallContainer = document.createElement('div');
-    fallContainer.style.position = 'absolute';
-    const size = Math.random() * 15 + 10;
-    fallContainer.style.left = `${Math.random() * 100}%`;
-    fallContainer.style.top = `${-size*2}px`; // Start above the screen
-
-    const snowflake = document.createElement('div');
-    snowflake.innerHTML = '❄';
-    snowflake.style.userSelect = 'none';
-    snowflake.style.fontSize = `${size}px`;
-    
-    fallContainer.appendChild(snowflake);
-
-    const animationDuration = Math.random() * 10 + 8; // 8 to 18 seconds
-    const animationDelay = Math.random() * 15;
-    
-    fallContainer.style.animation = `fall ${animationDuration}s linear ${animationDelay}s infinite`;
-    
-    // Horizontal sway
-    const swayType = Math.random() > 0.5 ? 'sway-left-right' : 'sway-right-left';
-    const swayDuration = Math.random() * 4 + 3; // 3 to 7 seconds
-    snowflake.style.animation = `${swayType} ${swayDuration}s ease-in-out ${animationDelay}s infinite alternate`;
-
-    container.appendChild(fallContainer);
-}
-
-// Add keyframes to the document's head
-const styleSheet = document.createElement("style");
-styleSheet.innerText = `
-@keyframes fall {
-    to {
-        transform: translateY(110vh);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSnow);
+    } else {
+        initSnow();
     }
-}
-
-@keyframes sway-left-right {
-    from {
-        transform: translateX(0px);
-    }
-    to {
-        transform: translateX(60px);
-    }
-}
-
-@keyframes sway-right-left {
-    from {
-        transform: translateX(0px);
-    }
-    to {
-        transform: translateX(-60px);
-    }
-}
-`;
-document.head.appendChild(styleSheet);
+})();

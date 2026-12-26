@@ -1,0 +1,17 @@
+# Backend code, Wrangler config, VCS, and repository metadata
+/_worker.js
+/wrangler.jsonc
+/wrangler.toml
+/.assetsignore
+/.git
+/.git/**
+/.wrangler
+/.wrangler/**
+/.gitignore
+/AGENTS.md
+/README.md
+/LICENSE
+/node_modules
+/node_modules/**
+/package.json
+/package-lock.json
