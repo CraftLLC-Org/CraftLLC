@@ -510,7 +510,8 @@ export function mountSnowScene(options) {
       !key ||
       key !== cachedBackFrameKey ||
       cardSheet.hasChanged(combinedBoxProfile, { boxFloor: snowController.drift.floor }) ||
-      groundSheet.hasChanged(accumulation.ground.depth, { pageHeight: minViewportDim() })
+      groundSheet.hasChanged(accumulation.ground.depth, { pageHeight: minViewportDim() }) ||
+      elementSnow.hasChanged()
     ) {
       prepareBackCanvas();
       renderScene(dt, obstacles, key);

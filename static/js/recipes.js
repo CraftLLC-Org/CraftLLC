@@ -511,8 +511,8 @@ function generateRecipeCard(recipe, index) {
         card.dataset.cheatcode = recipe.cheat_code;
     }
 
-    let videoElement;
-    if (recipe.video_id) {
+    let videoElement = '';
+    if (recipe.video_id && /^[\w-]{11}$/.test(recipe.video_id)) {
         videoElement = `<div class="card__vid-placeholder" data-videoid="${recipe.video_id}"></div>`;
     } else if (recipe.video_src) {
         let src = recipe.video_src;
@@ -558,7 +558,7 @@ function generateRecipeCard(recipe, index) {
     }
 
     let linkHref = '#';
-    if (recipe.video_id) {
+    if (recipe.video_id && /^[\w-]{11}$/.test(recipe.video_id)) {
         linkHref = `https://youtube.com/watch?v=${recipe.video_id}`;
     } else if (recipe.video_src) {
         if (recipe.video_link) {
@@ -574,11 +574,14 @@ function generateRecipeCard(recipe, index) {
 
     const recipeId = recipe.id;
     card.dataset.recipeId = recipeId;
+    const titleHtml = linkHref === '#'
+        ? `<span class="card__title">${recipe.name}</span>`
+        : `<a href="${linkHref}" class="card__title" target="_blank" rel="noopener noreferrer">${recipe.name}</a>`;
 
     card.innerHTML = `
     ${videoElement}
     <div class="card__body">
-        <a href="${linkHref}" class="card__title" target="_blank">${recipe.name}</a>
+        ${titleHtml}
         <p class="card__desc">
             ${recipe.description || ''}
             ${propertiesHtml}

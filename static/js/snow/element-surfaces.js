@@ -59,6 +59,15 @@ export class ElementSnowSurfaces {
     return this.surfaces.some((s) => s.controller.balls.all.length > 0);
   }
 
+  hasChanged() {
+    return this.surfaces.some((surface) =>
+      surface.sheet.hasChanged(surface.profile, {
+        boxFloor: surface.drift.floor,
+        sheetScale: SHEET_SCALE,
+      })
+    );
+  }
+
   isUnderOverlay(el) {
     const { doc, win } = this;
     for (let p = el.parentElement; p && p !== doc.body; p = p.parentElement) {
@@ -300,7 +309,9 @@ export class ElementSnowSurfaces {
     if (!landedOn) return false;
 
     const { surface, localX } = landedOn;
-    surface.pile.stage[localX] = Math.min(32, surface.pile.stage[localX] + 0.1);
+    // A single flake should leave a visible dusting on small controls; tiny
+    // stage increments were rounding down to less than a pixel indefinitely.
+    surface.pile.stage[localX] = Math.min(32, surface.pile.stage[localX] + 0.8);
     surface.pile.grow(0);
     surface.profile = combineBoxSnowProfile(surface.controller, surface.pile);
     return true;
