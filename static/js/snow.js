@@ -24,20 +24,7 @@
         if (prefersReducedMotion()) return;
         if (typeof OffscreenCanvas === 'undefined') return;
 
-        const footer = document.querySelector('footer, #footerID');
-        if (!footer) return;
-
-        const footerStyle = window.getComputedStyle(footer);
-        if (footerStyle.display === 'none' || footerStyle.visibility === 'hidden') return;
-        if (footer.getBoundingClientRect().width < 120) return;
-
         window.__craftSnowInitialized = true;
-
-        // The footer is the snow ledge, like Claude's prompt box. It must sit
-        // between the back canvas (z-index 1) and the front canvas (z-index 3).
-        footer.setAttribute('data-snow-card', '');
-        if (footerStyle.position === 'static') footer.style.position = 'relative';
-        footer.style.zIndex = '2';
 
         const backCanvas = document.createElement('canvas');
         backCanvas.setAttribute('aria-hidden', 'true');
@@ -68,7 +55,6 @@
         } catch (error) {
             backCanvas.remove();
             frontCanvas.remove();
-            footer.removeAttribute('data-snow-card');
             window.__craftSnowInitialized = false;
             console.error('Snow failed to start:', error);
         }

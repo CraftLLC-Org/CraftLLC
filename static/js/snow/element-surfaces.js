@@ -1,11 +1,11 @@
 /**
- * Snow on page elements: snow also piles on controls, images and cards,
- * not only on the footer. Every element gets its own thin drift and snow pile, with the
+ * Snow on page elements: controls, images, cards and other visible surfaces
+ * each get their own thin drift and snow pile, with the
  * same Claude snowball and snowman physics as the main card.
  */
 import { clamp } from './math.js';
-import { ComposerDrift, SnowPile, boxPileTargetHeight } from './snow-drift.js';
-import { InteractiveSnowController, combineBoxSnowProfile } from './snowman-physics.js';
+import { ComposerDrift, SnowPile } from './snow-drift.js';
+import { ballRadius, InteractiveSnowController, combineBoxSnowProfile } from './snowman-physics.js';
 import {
   drawDriftCrumbs,
   drawPlopAccessories,
@@ -16,8 +16,18 @@ import {
 const MAX_SURFACES = 14;
 const RESCAN_MS = 600;
 const SHEET_SCALE = 1;
+const FLAKE_DEPOSIT_DEPTH = 1.4;
+const FLAKE_DEPOSIT_PILE_STAGE = 0.55;
+const FLAKE_DEPOSIT_RADIUS = 10;
+const FLAKE_DEPOSIT_SPREAD = 5;
 const FAR_POINT = { x: -9999, z: 1000 };
-const CLIP_SELECTOR = 'footer, #footerID, [data-snow-card], header, noscript';
+const CLIP_SELECTOR = 'header, noscript';
+
+function elementPileTargetHeight(x, width, stageNorm) {
+  const edgeFactor = clamp(Math.min(x, width - 1 - x) / 14, 0, 1);
+  const softEdge = edgeFactor * edgeFactor * (3 - 2 * edgeFactor);
+  return 40 * stageNorm ** 0.8 * softEdge;
+}
 
 const CANDIDATE_SELECTOR = [
   'button',
@@ -26,12 +36,15 @@ const CANDIDATE_SELECTOR = [
   'textarea',
   'img',
   '.card',
+  'footer',
 ].join(',');
 
 function weightOf(el) {
   const tag = el.tagName;
   if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return 5;
   if (el.classList.contains('card')) return 4;
+  const rect = el.getBoundingClientRect();
+  if (rect.width >= (el.ownerDocument.documentElement.clientWidth || 0) * 0.5 && rect.height >= 100) return 3;
   if (tag === 'IMG') return 2;
   return 1;
 }
@@ -110,7 +123,7 @@ export class ElementSnowSurfaces {
 
     const pile = new SnowPile(
       drift.width,
-      (x, stage) => boxPileTargetHeight(x, drift.width, stage),
+      (x, stage) => elementPileTargetHeight(x, drift.width, stage),
       null
     );
     const controller = new InteractiveSnowController(drift, pile);
@@ -168,7 +181,7 @@ export class ElementSnowSurfaces {
 
     const nextPile = new SnowPile(
       nextDrift.width,
-      (x, stage) => boxPileTargetHeight(x, nextDrift.width, stage),
+      (x, stage) => elementPileTargetHeight(x, nextDrift.width, stage),
       surface.pile
     );
     const prevBalls = surface.controller.balls;
@@ -270,9 +283,16 @@ export class ElementSnowSurfaces {
     this.refreshRects();
 
     let activeMotion = false;
+    const previousPositions = new Map();
     for (const surface of this.surfaces) {
       if (!surface.inView || surface.width < 40) continue;
       const { drift, pile, controller } = surface;
+      for (const ball of controller.balls.all) {
+        previousPositions.set(ball, {
+          x: surface.left + 3 + ball.x,
+          y: surface.top - ball.z,
+        });
+      }
       const room = Math.max(0, surface.headroom - 6 - surface.driftFactor * 10);
       pile.scaleToward(() => clamp(room / pile.peak(), 0, 1), dt, 10);
       const prevPile = pile.depth.slice();
@@ -286,6 +306,9 @@ export class ElementSnowSurfaces {
       });
       const moving = controller.step(dt, 0);
       activeMotion ||= moving;
+      for (const ball of controller.balls.all) {
+        this.resolveBallCollisions(surface, ball, previousPositions.get(ball));
+      }
       surface.profile = combineBoxSnowProfile(controller, pile);
     }
     return activeMotion;
@@ -309,15 +332,47 @@ export class ElementSnowSurfaces {
     if (!landedOn) return false;
 
     const { surface, localX } = landedOn;
-    // A single flake should leave a visible dusting on small controls; tiny
-    // stage increments were rounding down to less than a pixel indefinitely.
-    surface.pile.stage[localX] = Math.min(32, surface.pile.stage[localX] + 0.8);
+    // Spread each impact across a broad patch so independent flakes build a
+    // continuous layer instead of producing narrow peaks. Keep the deep pile
+    // contribution moderate so it grows beyond the drift cap without spikes.
+    for (let offset = -FLAKE_DEPOSIT_RADIUS; offset <= FLAKE_DEPOSIT_RADIUS; offset += 1) {
+      const x = localX + offset;
+      if (x < 0 || x >= surface.pile.width) continue;
+      const weight = Math.exp(-0.5 * (offset / FLAKE_DEPOSIT_SPREAD) ** 2);
+      const availableDepth = Math.max(0, surface.drift.fullDepth[x] - surface.drift.depth[x]);
+      surface.drift.add(
+        x,
+        Math.min(availableDepth, FLAKE_DEPOSIT_DEPTH * weight),
+        1.2
+      );
+      surface.pile.stage[x] = Math.min(
+        32,
+        surface.pile.stage[x] + FLAKE_DEPOSIT_PILE_STAGE * weight
+      );
+    }
     surface.pile.grow(0);
     surface.profile = combineBoxSnowProfile(surface.controller, surface.pile);
     return true;
   }
 
   hitTest(pt) {
+    let ballOwner = null;
+    let nearestBall = Infinity;
+    for (const surface of this.surfaces) {
+      if (!surface.inView) continue;
+      for (const ball of surface.controller.balls.all) {
+        if (!ball.mass) continue;
+        const x = surface.left + 3 + ball.x;
+        const y = surface.top - ball.z;
+        const distance = Math.hypot(pt.x - x, pt.y - y);
+        if (distance <= ballRadius(ball) + 14 && distance < nearestBall) {
+          ballOwner = surface;
+          nearestBall = distance;
+        }
+      }
+    }
+    if (ballOwner) return ballOwner;
+
     let best = null;
     let bestScore = Infinity;
     for (const surface of this.surfaces) {
@@ -354,6 +409,57 @@ export class ElementSnowSurfaces {
       { x: pt.x - (surface.left + 3), z: surface.top - pt.y },
       reset
     );
+  }
+
+  resolveBallCollisions(owner, ball, previous) {
+    const radius = ballRadius(ball);
+    let x = owner.left + 3 + ball.x;
+    let y = owner.top - ball.z;
+    const prevX = previous?.x ?? x;
+    const prevY = previous?.y ?? y;
+
+    for (const surface of this.surfaces) {
+      if (!surface.inView || surface.width < 40 || surface.height < 1) continue;
+      const left = surface.left - radius;
+      const right = surface.left + surface.width + radius;
+      const top = surface.top - radius - 0.5;
+      const bottom = surface.top + surface.height + radius;
+      if (x <= left || x >= right || y <= top || y >= bottom) continue;
+
+      if (prevY <= top && y > top) {
+        y = top;
+        if (ball.vz < 0) ball.vz = 0;
+        ball.grounded = true;
+      } else if (prevY >= bottom && y < bottom) {
+        y = bottom;
+        if (ball.vz > 0) ball.vz = 0;
+        ball.grounded = true;
+      } else if (prevX <= left && x > left) {
+        x = left;
+        if (ball.vx > 0) ball.vx = 0;
+        ball.grounded = false;
+      } else if (prevX >= right && x < right) {
+        x = right;
+        if (ball.vx < 0) ball.vx = 0;
+        ball.grounded = false;
+      } else {
+        const exits = [
+          { distance: Math.abs(x - left), x: left, y, axis: 'x', sign: -1 },
+          { distance: Math.abs(right - x), x: right, y, axis: 'x', sign: 1 },
+          { distance: Math.abs(y - top), x, y: top, axis: 'y', sign: -1 },
+          { distance: Math.abs(bottom - y), x, y: bottom, axis: 'y', sign: 1 },
+        ].sort((a, b) => a.distance - b.distance);
+        const exit = exits[0];
+        x = exit.x;
+        y = exit.y;
+        if (exit.axis === 'x') ball.vx = 0;
+        else ball.vz = 0;
+        ball.grounded = exit.axis === 'y' && exit.sign === -1;
+      }
+    }
+
+    ball.x = x - owner.left - 3;
+    ball.z = owner.top - y;
   }
 
   clearActive() {

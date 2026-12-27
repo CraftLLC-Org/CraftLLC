@@ -35,6 +35,21 @@ import { ElementSnowSurfaces } from './element-surfaces.js';
 
 const MAX_FLAKES = 4000;
 const SPARKLE_SELECTOR = '[data-snow-spark], [data-new-page-greeting-spark], h1 svg';
+const PRIMARY_SURFACE_SELECTOR =
+  '[data-snow-card], [data-cds-part=composer-card], button, input:not([type="hidden"]), select, textarea, img, .card, footer';
+
+function findPrimarySurface(mainEl) {
+  const marked = mainEl.querySelector('[data-snow-card], [data-cds-part=composer-card]');
+  if (marked) return marked;
+
+  return Array.from(mainEl.querySelectorAll(PRIMARY_SURFACE_SELECTOR))
+    .map((el) => ({ el, rect: el.getBoundingClientRect() }))
+    .filter(({ el, rect }) => {
+      const style = el.ownerDocument.defaultView.getComputedStyle(el);
+      return style.display !== 'none' && style.visibility === 'visible' && rect.width > 0 && rect.height > 0;
+    })
+    .sort((a, b) => b.rect.bottom - a.rect.bottom || b.rect.width - a.rect.width)[0]?.el ?? null;
+}
 
 function createGlobalCursorLock(cursorName) {
   let styleEl = null;
@@ -217,10 +232,7 @@ export function mountSnowScene(options) {
       mainEl.querySelector('[data-new-page-greeting-text]') ||
       mainEl.querySelector('[data-greeting-line]') ||
       mainEl.querySelector('h1');
-    const cardEl =
-      mainEl.querySelector('[data-snow-card]') ||
-      mainEl.querySelector('[data-cds-part=composer-card]') ||
-      mainEl.querySelector('footer, #footerID');
+    const cardEl = findPrimarySurface(mainEl);
 
     if (!greetingEl || !cardEl) return false;
 
@@ -266,7 +278,7 @@ export function mountSnowScene(options) {
     cachedFrontFrameKey = undefined;
     const dpr = Math.min(2, win.devicePixelRatio || 1);
     frontCanvas.hidden = !stageReady;
-    // CraftLLC: the page h1 sits far above the footer, so cap the front canvas height.
+    // Keep the foreground snow canvas close to the active stage surface.
     const capTopSpan = Math.max(
       1,
       Math.ceil(Math.min(boxRect.y - greetingRect.y + 10, 360, stageRect.height))
@@ -743,7 +755,7 @@ export function mountSnowScene(options) {
         stageRect.height,
         snowController.balls.pushed?.x
       );
-      lastPointerTarget = 'footer';
+      lastPointerTarget = 'primary';
     }
     recordPointerVortex(pt, ev.timeStamp);
     lastPointerX = pt.x;
@@ -784,10 +796,9 @@ export function mountSnowScene(options) {
   const onMouseDown = (ev) => {
     if (!paused && stageReady && ev.button === 0 && lastPointerX !== undefined) {
       const extraGrab = elementSnow.canGrab();
-      const footerGrab = snowController.canGrab();
-      if (!extraGrab && !footerGrab) return;
-      // Snow on page elements takes the click like Claude's snow does;
-      // the footer keeps its own card rule.
+      const primaryGrab = snowController.canGrab();
+      if (!extraGrab && !primaryGrab) return;
+      // Snow on page surfaces takes the click like Claude's snow does.
       if (!extraGrab && isInteractiveDomElement(ev)) return;
       ev.preventDefault();
       releaseGrab();
@@ -968,10 +979,7 @@ export function mountSnowScene(options) {
       clumpShedder.all.length = 0;
 
       if (syncStageLayout()) {
-        const cardEl =
-          mainEl.querySelector('[data-snow-card]') ||
-          mainEl.querySelector('[data-cds-part=composer-card]') ||
-          mainEl.querySelector('footer, #footerID');
+        const cardEl = findPrimarySurface(mainEl);
         const cornerRadius = cardEl
           ? parseFloat(getComputedStyle(cardEl).borderTopLeftRadius) || 0
           : 0;
