@@ -29,7 +29,7 @@
         const backCanvas = document.createElement('canvas');
         backCanvas.setAttribute('aria-hidden', 'true');
         backCanvas.style.cssText =
-            'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;cursor:grab;z-index:1;';
+            'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;';
 
         const frontCanvas = document.createElement('canvas');
         frontCanvas.setAttribute('aria-hidden', 'true');

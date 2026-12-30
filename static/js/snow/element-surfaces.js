@@ -236,8 +236,22 @@ export class ElementSnowSurfaces {
     for (const surface of [...this.surfaces]) {
       if (selectedEls.has(surface.el)) continue;
       this.surfaces.splice(this.surfaces.indexOf(surface), 1);
-      this.byEl.delete(surface.el);
       if (this.active === surface) this.active = null;
+    }
+
+    for (const [el, surface] of this.byEl) {
+      const style = el.isConnected ? win.getComputedStyle(el) : null;
+      if (
+        !style ||
+        style.display === 'none' ||
+        style.visibility !== 'visible' ||
+        this.isUnderOverlay(el)
+      ) {
+        this.byEl.delete(el);
+        const index = this.surfaces.indexOf(surface);
+        if (index !== -1) this.surfaces.splice(index, 1);
+        if (this.active === surface) this.active = null;
+      }
     }
 
     for (const info of selected) {
@@ -246,10 +260,11 @@ export class ElementSnowSurfaces {
       if (!surface) {
         surface = this.createSurface(info.el, info.rect, headroom);
         this.byEl.set(info.el, surface);
-        this.surfaces.push(surface);
-      } else {
-        this.applyDriftFactor(surface, headroom);
       }
+      if (!this.surfaces.includes(surface)) {
+        this.surfaces.push(surface);
+      }
+      this.applyDriftFactor(surface, headroom);
     }
     this.surfaces.sort((a, b) => a.top - b.top);
   }

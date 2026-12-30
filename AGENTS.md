@@ -1,34 +1,30 @@
-# 🤖 Інструкція для ШІ-агентів (CraftLLC)
+# Repository Guidelines
 
-Якщо ти ШІ-агент, що працює з цим репозиторієм, ти **МУСИШ** суворо дотримуватися цих архітектурних та технічних правил.
+## Project Structure & Module Organization
 
-## 📁 Структура проекту та Сторінки
+This repository is a static website served by a Cloudflare Worker. Root-level HTML files provide the home page and shared error/metadata pages; feature pages live in folders such as `recipes/`, `account/`, and `contacts/`. The Worker entry point is `_worker.js`, with deployment and asset settings in `wrangler.jsonc`. Shared browser code is in `static/js/`, stylesheets in `static/css/`, and images in `static/img/`. Snow rendering and physics modules are grouped under `static/js/snow/`. There is no separate test directory.
 
-1.  **Чисті URL-адреси:** Кожна сторінка повинна мати власну директорію, всередині якої знаходиться `index.html`.
-    *   ✅ Правильно: `/account/index.html` (доступно як `domain.com/account`)
-    *   ❌ Неправильно: `/account.html`
-2.  **Статичні ресурси:** Увесь статичний контент (CSS, JS, зображення, шрифти) має зберігатися ВИКЛЮЧНО в папці `/static/`.
-    *   `/static/css/` — стилі
-    *   `/static/js/` — скрипти
-    *   `/static/img/` — зображення
+## Build, Test, and Development Commands
 
-## ⚙️ Бекенд та API (Cloudflare Workers)
+There is no package manifest or project build step. Install Wrangler if it is not already available, then use:
 
-1.  **Розподіл обов'язків:** `_worker.js` відповідає за API, автентифікацію та динамічний контент.
-2.  **Ніяких сторінок у коді:** Ніколи не вставляй HTML-код сторінок безпосередньо в `_worker.js`. Бекенд має повертати:
-    *   JSON-відповіді для API.
-    *   Статичні файли через `env.ASSETS.fetch(request)`.
-    *   Динамічні "знання" для CraftAI за адресою `/api/craftai/knowledge`.
+- `npx wrangler dev` — run the Worker and static assets locally.
+- `npx wrangler deploy` — publish using the settings in `wrangler.jsonc` (only for authorized deployments).
 
-## 🔒 Безпека та Стандарти
+For frontend changes, open the affected page in a browser and check its layout, interactions, and console for errors. Worker or API changes should also be checked against the local Worker runtime and configured bindings.
 
-1.  **Паролі:** Використовуй PBKDF2 з унікальною сіллю (`salt`) для кожного користувача.
-2.  **Порівняння:** Завжди використовуй `constantTimeCompare` для перевірки хешів та токенів, щоб запобігти timing-атакам.
-3.  **Cookies:** Використовуй прапорці `HttpOnly`, `Secure`, `SameSite=Lax`.
-4.  **CORS:** Обмежуй доступ тільки перевіреним доменам (наприклад, `https://craftllc.pages.dev`).
+## Coding Style & Naming Conventions
 
-## 🎨 Дизайн та UX
+Use the existing vanilla HTML, CSS, and modern JavaScript patterns; do not introduce a framework or build tool without a clear need. Match nearby indentation and formatting. Keep styles in the relevant stylesheet and scripts in `static/js/`, rather than adding large inline blocks to HTML. Use descriptive kebab-case names for CSS classes and asset files, and camelCase for JavaScript variables and functions. Keep page-specific code near the page feature and reusable behavior in shared modules.
 
-1.  **Стилі:** Дотримуйся існуючої темної теми (#141414) та акцентного помаранчевого кольору (#ffa516).
-2.  **Лоадери:** Кожна сторінка повинна мати `#loader-wrapper` для плавного завантаження.
-3.  **Cookies Consent:** Банер згоди має відображатися на кожній сторінці через глобальний `static/js/main.js`.
+## Testing Guidelines
+
+No automated test framework or coverage requirement is configured. For each change, manually verify the affected page at desktop and narrow viewport sizes. Exercise relevant navigation, buttons, forms, and account/recipe flows; check browser devtools for JavaScript and network errors. For seasonal or animated effects, verify both the intended state and ordinary page content beneath the effect.
+
+## Commit & Pull Request Guidelines
+
+Recent commits use short, action-oriented subjects, mostly in English (for example, `Improve snow collisions across page elements`), without a required prefix. Write commit subjects in English, keep commits focused, and describe the user-visible change. When an AI assistant authors a commit, add the matching trailer: ChatGPT Codex uses `Co-authored-by: Codex <codex@openai.com>`; Claude uses `Co-authored-by: Claude <noreply@anthropic.com>`. Pull requests should summarize the change, list manual checks performed, link related issues when applicable, and include before/after screenshots for visual changes. Call out any Worker binding or deployment configuration changes.
+
+## Security & Configuration Tips
+
+Do not commit secrets, tokens, or local credentials. Keep Cloudflare resource identifiers and bindings consistent with `wrangler.jsonc`; never replace production database settings as part of unrelated frontend work. Validate user-controlled data in Worker/API code and avoid exposing private account data in client-side assets.

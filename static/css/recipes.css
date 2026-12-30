@@ -52,14 +52,9 @@ input {
     transform: translate(-50%, -50%);
     width: 68px;
     height: 48px;
-    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 48"><path d="M66.52,7.74c-0.78-2.93-2.49-5.41-5.42-6.19C55.79,.13,34,0,34,0S12.21,.13,6.9,1.55C3.97,2.33,2.27,4.81,1.48,7.74,0.06,13.05,0,24,0,24s0.06,10.95,1.48,16.26c0.78,2.93,2.49,5.41,5.42-6.19C12.21,47.87,34,48,34,48s21.79-0.13,27.1-1.55c2.93-0.78,4.64-3.26,5.42-6.19C67.94,34.95,68,24,68,24S67.94,13.05,66.52,7.74z" fill="%23ff0000" fill-opacity="0.8"></path><path d="M 45,24 27,14 27,34" fill="%23fff"></path></svg>');
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 48"><path d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55C3.97 2.33 2.27 4.81 1.48 7.74.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z" fill="%23ff0000" fill-opacity=".8"/><path d="M45 24 27 14v20z" fill="%23fff"/></svg>');
     background-repeat: no-repeat;
     background-size: contain;
-    transition: transform 0.2s ease-out;
-}
-
-.card__vid-placeholder:hover::after {
-    transform: translate(-50%, -50%) scale(1.1);
 }
 
 .card__body {
@@ -280,6 +275,95 @@ select {
 .ingredients-table td:last-child {
     text-align: right;
     color: #ffa516;
+}
+
+.ingredient-multiplier {
+    margin: 14px 0 8px;
+}
+
+.ingredient-multiplier__value {
+    position: absolute;
+    top: 50%;
+    left: var(--range-position, 30px);
+    z-index: 2;
+    display: grid;
+    width: 60px;
+    height: 60px;
+    place-items: center;
+    transform: translate(-50%, -50%);
+    border: 4px solid #141414;
+    border-radius: 50%;
+    background: #ffa516;
+    box-shadow: 0 0 0 2px #ffa516;
+    color: #141414;
+    font-size: 16px;
+    font-weight: 800;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.ingredient-multiplier__controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 82px;
+    align-items: center;
+    gap: 16px;
+}
+
+.ingredient-multiplier__slider {
+    position: relative;
+    display: flex;
+    height: 68px;
+    align-items: center;
+}
+
+.ingredient-multiplier input[type="range"] {
+    width: 100%;
+    height: 14px;
+    margin: 0;
+    padding: 0;
+    appearance: none;
+    border-radius: 7px;
+    background: linear-gradient(to right, #ffa516 0 var(--range-fill, 0%), #45413b var(--range-fill, 0%) 100%);
+    cursor: pointer;
+}
+
+.ingredient-multiplier input[type="range"]::-webkit-slider-thumb {
+    width: 60px;
+    height: 60px;
+    appearance: none;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+}
+
+.ingredient-multiplier input[type="range"]::-moz-range-thumb {
+    width: 60px;
+    height: 60px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+}
+
+.ingredient-multiplier input[type="number"] {
+    width: 82px;
+    height: 58px;
+    margin: 0;
+    padding: 0 7px;
+    border: 2px solid #ffa516;
+    border-radius: 8px;
+    background: #141414;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.ingredient-multiplier input[type="number"]:focus-visible,
+.ingredient-multiplier input[type="range"]:focus-visible {
+    outline: 2px solid #ffa516;
+    outline-offset: 3px;
 }
 
 /* --- Admin Panel Styles --- */

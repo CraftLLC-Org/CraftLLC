@@ -248,6 +248,76 @@ function formatCountdown(ms) {
     return effectiveParts.join('');
 }
 
+function formatMultiplier(value) {
+    return Number(value).toLocaleString('uk-UA', { maximumFractionDigits: 3 });
+}
+
+function scaleIngredientAmount(amount, multiplier) {
+    const text = String(amount ?? '');
+    const match = text.match(/^(\s*)(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)(.*)$/u);
+    if (!match) return text;
+
+    const parseQuantity = (value) => value.includes('/')
+        ? value.split('/').map(Number).reduce((numerator, denominator) => numerator / denominator)
+        : Number(value.replace(',', '.'));
+    const range = match[2].match(/^(.*?)\s*([-–])\s*(.*?)$/u);
+    const scaledQuantity = range
+        ? `${formatMultiplier(parseQuantity(range[1]) * multiplier)}${range[2]}${formatMultiplier(parseQuantity(range[3]) * multiplier)}`
+        : formatMultiplier(parseQuantity(match[2]) * multiplier);
+
+    return `${match[1]}${scaledQuantity}${match[3]}`;
+}
+
+function setupIngredientMultiplier(card) {
+    const range = card.querySelector('.ingredient-multiplier__range');
+    const number = card.querySelector('.ingredient-multiplier__number');
+    const output = card.querySelector('.ingredient-multiplier__value');
+    const slider = card.querySelector('.ingredient-multiplier__slider');
+    const amounts = Array.from(card.querySelectorAll('.ingredient-amount'));
+    if (!range || !number || !output || !slider || !amounts.length) return;
+
+    amounts.forEach((cell) => {
+        cell.dataset.baseAmount = cell.textContent;
+    });
+
+    const applyMultiplier = (rawValue, source) => {
+        const multiplier = Number(rawValue);
+        if (!Number.isInteger(multiplier) || multiplier < 1) return;
+
+        const normalized = multiplier;
+        if (source === range) number.value = String(normalized);
+        if (source === number) range.value = String(Math.min(5, normalized));
+        output.textContent = `${normalized}×`;
+        const progress = (Number(range.value) - 1) / 4;
+        range.style.setProperty('--range-fill', `${progress * 100}%`);
+        const rangeRect = range.getBoundingClientRect();
+        const sliderRect = slider.getBoundingClientRect();
+        const thumbSize = 60;
+        const thumbCenter = rangeRect.left - sliderRect.left + thumbSize / 2
+            + progress * Math.max(0, rangeRect.width - thumbSize);
+        slider.style.setProperty('--range-position', `${thumbCenter}px`);
+        amounts.forEach((cell) => {
+            cell.textContent = scaleIngredientAmount(cell.dataset.baseAmount, normalized);
+        });
+    };
+
+    range.addEventListener('input', () => applyMultiplier(range.value, range));
+    number.addEventListener('input', () => applyMultiplier(number.value, number));
+    number.addEventListener('change', () => {
+        const multiplier = Number(number.value);
+        if (!Number.isInteger(multiplier) || multiplier < 1) {
+            number.value = String(Number.isFinite(multiplier) ? Math.max(1, Math.round(multiplier)) : 1);
+            applyMultiplier(number.value, number);
+        }
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+        const resizeObserver = new ResizeObserver(() => applyMultiplier(range.value, range));
+        resizeObserver.observe(slider);
+    }
+    applyMultiplier(range.value, range);
+}
+
 
 // Функція для фільтрації та сортування рецептів
 function filterAndSortRecipes() {
@@ -532,11 +602,23 @@ function generateRecipeCard(recipe, index) {
         ingredientsHtml += `<table class="ingredients-table">`;
         for (const [name, amount] of Object.entries(ingredientGroup)) {
             if (name !== '_name') {
-                ingredientsHtml += `<tr><td>${name}</td><td>${amount || ''}</td></tr>`;
+                ingredientsHtml += `<tr><td>${name}</td><td class="ingredient-amount">${amount || ''}</td></tr>`;
             }
         }
         ingredientsHtml += `</table>`;
     });
+    const ingredientMultiplierHtml = recipe.ingredients.some((group) =>
+        Object.keys(group).some((name) => name !== '_name')
+    ) ? `
+        <div class="ingredient-multiplier">
+            <div class="ingredient-multiplier__controls">
+                <label class="ingredient-multiplier__slider">
+                    <input class="ingredient-multiplier__range" type="range" min="1" max="5" step="1" value="1" aria-label="Множник кількості інгредієнтів">
+                    <output class="ingredient-multiplier__value">1×</output>
+                </label>
+                <input class="ingredient-multiplier__number" type="number" min="1" step="1" value="1" aria-label="Ввести множник вручну">
+            </div>
+        </div>` : '';
 
     let propertiesHtml = '';
     if (recipe.properties) {
@@ -585,8 +667,9 @@ function generateRecipeCard(recipe, index) {
         <p class="card__desc">
             ${recipe.description || ''}
             ${propertiesHtml}
-            ${ingredientsHtml}
         </p>
+        ${ingredientMultiplierHtml}
+        ${ingredientsHtml}
         <div class="card__share-msg" style="display: none; margin-top: 10px; padding: 8px; background: rgba(255,165,22,0.1); border-radius: 8px; color: #ffa516; font-size: 14px; text-align: center;">
             <i class="fas fa-link"></i> Ви перейшли на цей рецепт за прямим посиланням.
         </div>
@@ -602,6 +685,8 @@ function generateRecipeCard(recipe, index) {
         </div>
     </div>
 `;
+
+    setupIngredientMultiplier(card);
 
     // Add double-click event listener
     card.addEventListener('dblclick', () => {
